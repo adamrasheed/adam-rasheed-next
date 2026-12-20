@@ -7,16 +7,33 @@ import { SanityMainImage } from "../_types";
 type Photo = SanityMainImage & { _key?: string; caption?: string };
 
 // Sanity encodes the original size in the asset id: image-<hash>-1200x800-jpg.
-function aspectRatio(photo: Photo) {
+function dimensions(photo: Photo) {
   const match = photo.asset?._ref?.match(/-(\d+)x(\d+)-/);
-  return match ? Number(match[1]) / Number(match[2]) : 1;
+  return match ? { width: Number(match[1]), height: Number(match[2]) } : undefined;
 }
 
-const toSlide = (photo: Photo): Slide => ({
-  src: urlFor(photo).width(2400).fit("max").auto("format").url(),
-  alt: photo.alt ?? "",
-  caption: photo.caption,
-});
+function aspectRatio(photo: Photo) {
+  const size = dimensions(photo);
+  return size ? size.width / size.height : 1;
+}
+
+// Phones pick ~1080, laptops 1600, large or high-DPI screens 2400.
+const LIGHTBOX_WIDTHS = [1080, 1600, 2400];
+
+const toSlide = (photo: Photo): Slide => {
+  const base = urlFor(photo).fit("max").auto("format");
+  return {
+    src: base.width(1600).url(),
+    srcSet: LIGHTBOX_WIDTHS.map((w) => `${base.width(w).url()} ${w}w`).join(", "),
+    // The viewer caps photos at 95vw wide and 90vh tall, so wide shots are height-bound.
+    sizes: `min(95vw, ${Math.round(90 * aspectRatio(photo))}vh)`,
+    // A few hundred bytes: shown blurred while the full image loads.
+    placeholder: base.width(64).quality(30).blur(20).url(),
+    ...dimensions(photo),
+    alt: photo.alt ?? "",
+    caption: photo.caption,
+  };
+};
 
 const Zoomable = ({
   photo,
