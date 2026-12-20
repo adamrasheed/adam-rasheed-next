@@ -18,7 +18,7 @@ const Lightbox = ({
   children: ReactNode;
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  // Null until first opened, so closed lightboxes never request a full-size image.
+  // Null while closed, so closed lightboxes never request a full-size image.
   const [index, setIndex] = useState<number | null>(null);
 
   // showModal first: if it throws, the full-size image is never requested.
@@ -45,7 +45,10 @@ const Lightbox = ({
       </button>
       <dialog
         ref={dialogRef}
-        aria-label={current?.alt || "Image"}
+        // Fixed name: focus moves before React updates `current`, so a per-photo name could be stale.
+        aria-label={slides.length > 1 ? "Photo viewer" : thumb.alt || "Image"}
+        // Reset so each open starts fresh and the live region always announces.
+        onClose={() => setIndex(null)}
         // A click on the backdrop lands on the dialog itself, not its children.
         onClick={(e) => e.target === e.currentTarget && dialogRef.current?.close()}
         onKeyDown={(e) => {
