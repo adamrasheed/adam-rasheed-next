@@ -122,6 +122,8 @@ const Lightbox = ({
               height={current.height}
               alt={current.alt}
               style={{ backgroundImage: `url(${current.placeholder})`, backgroundSize: "cover" }}
+              // Drop the blur once loaded, or it shows through transparent PNGs.
+              onLoad={(e) => (e.currentTarget.style.backgroundImage = "none")}
               className={`h-auto w-auto object-contain ${current.caption ? "max-h-[85vh]" : "max-h-[90vh]"} max-w-[95vw]`}
             />
             {current.caption && (
