@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import SanityImage from "./SanityImage";
-import Lightbox from "./Lightbox";
+import Lightbox, { type Slide } from "./Lightbox";
 import { urlFor } from "@/sanity/lib/image";
 import { SanityMainImage } from "../_types";
 
@@ -12,13 +12,26 @@ function aspectRatio(photo: Photo) {
   return match ? Number(match[1]) / Number(match[2]) : 1;
 }
 
-const Zoomable = ({ photo, children }: { photo: Photo; children: React.ReactNode }) =>
+const toSlide = (photo: Photo): Slide => ({
+  src: urlFor(photo).width(2400).fit("max").auto("format").url(),
+  alt: photo.alt ?? "",
+  caption: photo.caption,
+});
+
+const Zoomable = ({
+  photo,
+  slides,
+  start,
+  children,
+}: {
+  photo: Photo;
+  slides?: Slide[];
+  start?: number;
+  children: React.ReactNode;
+}) =>
   // urlFor throws on an image block whose upload never finished.
   photo.asset ? (
-    <Lightbox
-      src={urlFor(photo).width(2400).fit("max").auto("format").url()}
-      alt={photo.alt ?? ""}
-    >
+    <Lightbox slides={slides ?? [toSlide(photo)]} start={start}>
       {children}
     </Lightbox>
   ) : (
@@ -43,6 +56,7 @@ export const Figure = ({
 /**
  * Justified rows: every photo in a row gets a flex share equal to its aspect
  * ratio, so the row ends up one height and mixed orientations sit flush.
+ * Opening any photo lets the viewer step through the whole gallery.
  */
 export const Gallery = ({
   value,
@@ -55,6 +69,9 @@ export const Gallery = ({
   for (let i = 0; i < images.length; i += perRow) {
     rows.push(images.slice(i, i + perRow));
   }
+  // Unfinished uploads have no slide, so map each photo to its slide position.
+  const zoomable = images.filter((photo) => photo.asset);
+  const slides = zoomable.map(toSlide);
 
   return (
     <figure className="not-prose my-8 space-y-2">
@@ -66,7 +83,7 @@ export const Gallery = ({
               style={{ flex: `${aspectRatio(photo)} 1 0%` }}
               className="min-w-0"
             >
-              <Zoomable photo={photo}>
+              <Zoomable photo={photo} slides={slides} start={zoomable.indexOf(photo)}>
                 <SanityImage
                   img={photo}
                   sizes={`(min-width: 640px) ${Math.round(100 / row.length)}vw, 100vw`}
