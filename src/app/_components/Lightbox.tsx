@@ -74,6 +74,12 @@ const Lightbox = ({
             </button>
           </>
         )}
+        {/* Always mounted: a live region only announces changes, not its first render. */}
+        <p aria-live="polite" className="sr-only">
+          {current && index !== null && slides.length > 1
+            ? `Photo ${index + 1} of ${slides.length}${current.alt ? `: ${current.alt}` : ""}`
+            : ""}
+        </p>
         {current && (
           <figure className="flex flex-col items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
