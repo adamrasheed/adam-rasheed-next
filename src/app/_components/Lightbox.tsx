@@ -2,40 +2,57 @@
 
 import { ReactNode, useRef, useState } from "react";
 
+export type Slide = { src: string; alt: string; caption?: string };
+
+/**
+ * `slides` is every photo the viewer can step through (one for a lone image,
+ * the whole gallery otherwise); `start` is the one this thumbnail opens on.
+ */
 const Lightbox = ({
-  src,
-  alt,
+  slides,
+  start = 0,
   children,
 }: {
-  src: string;
-  alt: string;
+  slides: Slide[];
+  start?: number;
   children: ReactNode;
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  // Mount the full-size image only once opened so closed lightboxes cost nothing.
-  const [opened, setOpened] = useState(false);
+  // Null until first opened, so closed lightboxes never request a full-size image.
+  const [index, setIndex] = useState<number | null>(null);
 
   // showModal first: if it throws, the full-size image is never requested.
   const open = () => {
     dialogRef.current?.showModal();
-    setOpened(true);
+    setIndex(start);
   };
+  const step = (delta: number) =>
+    setIndex((i) => ((i ?? start) + delta + slides.length) % slides.length);
+
+  const thumb = slides[start];
+  const current = index === null ? null : slides[index];
+  const navClass = "fixed top-1/2 -translate-y-1/2 p-3 text-4xl leading-none text-white";
 
   return (
     <>
       <button
         type="button"
         onClick={open}
-        aria-label={alt ? `View larger: ${alt}` : "View larger image"}
+        aria-label={thumb.alt ? `View larger: ${thumb.alt}` : "View larger image"}
         className="block w-full cursor-zoom-in"
       >
         {children}
       </button>
       <dialog
         ref={dialogRef}
-        aria-label={alt || "Image"}
+        aria-label={current?.alt || "Image"}
         // A click on the backdrop lands on the dialog itself, not its children.
         onClick={(e) => e.target === e.currentTarget && dialogRef.current?.close()}
+        onKeyDown={(e) => {
+          if (slides.length < 2) return;
+          if (e.key === "ArrowRight") step(1);
+          if (e.key === "ArrowLeft") step(-1);
+        }}
         className="m-auto max-h-none max-w-none bg-transparent p-0 backdrop:bg-black/90"
       >
         <form method="dialog">
@@ -47,9 +64,28 @@ const Lightbox = ({
             &times;
           </button>
         </form>
-        {opened && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt={alt} className="max-h-[90vh] max-w-[95vw] object-contain" />
+        {slides.length > 1 && (
+          <>
+            <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className={`${navClass} left-2`}>
+              &lsaquo;
+            </button>
+            <button type="button" onClick={() => step(1)} aria-label="Next photo" className={`${navClass} right-2`}>
+              &rsaquo;
+            </button>
+          </>
+        )}
+        {current && (
+          <figure className="flex flex-col items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={current.src}
+              alt={current.alt}
+              className={current.caption ? "max-h-[85vh] max-w-[95vw] object-contain" : "max-h-[90vh] max-w-[95vw] object-contain"}
+            />
+            {current.caption && (
+              <figcaption className="text-center text-sm text-white/80">{current.caption}</figcaption>
+            )}
+          </figure>
         )}
       </dialog>
     </>
