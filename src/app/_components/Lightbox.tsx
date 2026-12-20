@@ -21,6 +21,12 @@ function warm(slide: Slide) {
   img.src = slide.src;
 }
 
+// The viewer caps photos at 95vw wide and 85vh tall (90vh without a caption).
+function displayWidth({ width, height, caption }: Slide) {
+  if (!width || !height) return undefined;
+  return `min(95vw, ${(((caption ? 85 : 90) * width) / height).toFixed(2)}vh)`;
+}
+
 /**
  * `slides` is every photo the viewer can step through (one for a lone image,
  * the whole gallery otherwise); `start` is the one this thumbnail opens on.
@@ -121,7 +127,12 @@ const Lightbox = ({
               width={current.width}
               height={current.height}
               alt={current.alt}
-              style={{ backgroundImage: `url(${current.placeholder})`, backgroundSize: "cover" }}
+              style={{
+                // An unloaded <img> has no size, so set the display width up front or the blur never shows.
+                width: displayWidth(current),
+                backgroundImage: `url(${current.placeholder})`,
+                backgroundSize: "cover",
+              }}
               // Drop the blur once loaded, or it shows through transparent PNGs.
               onLoad={(e) => (e.currentTarget.style.backgroundImage = "none")}
               className={`h-auto w-auto object-contain ${current.caption ? "max-h-[85vh]" : "max-h-[90vh]"} max-w-[95vw]`}
