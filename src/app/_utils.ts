@@ -29,10 +29,6 @@ export const ROUTES = [
     href: PATHS.BLOG,
   },
   {
-    label: PATH_NAMES.TRAVEL,
-    href: PATHS.TRAVEL,
-  },
-  {
     label: PATH_NAMES.CERAMICS,
     href: PATHS.CERAMICS,
     external: true,
