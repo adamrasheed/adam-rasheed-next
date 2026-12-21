@@ -61,7 +61,7 @@ const POST_PREVIEW_FIELDS = `{
   categories[]->{
     _id,
     title,
-    slug
+    "slug": slug.current
   },
   publishedAt,
 }`;
