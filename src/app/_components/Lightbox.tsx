@@ -1,8 +1,31 @@
 "use client";
 
-import { ReactNode, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 
-export type Slide = { src: string; alt: string; caption?: string };
+export type Slide = {
+  src: string;
+  srcSet: string;
+  sizes: string;
+  placeholder: string;
+  width?: number;
+  height?: number;
+  alt: string;
+  caption?: string;
+};
+
+// Same sizes and srcset as the viewer's <img>, so the browser caches the file it will show.
+function warm(slide: Slide) {
+  const img = new Image();
+  img.sizes = slide.sizes;
+  img.srcset = slide.srcSet;
+  img.src = slide.src;
+}
+
+// The viewer caps photos at 95vw wide and 85vh tall (90vh without a caption).
+function displayWidth({ width, height, caption }: Slide) {
+  if (!width || !height) return undefined;
+  return `min(95vw, ${(((caption ? 85 : 90) * width) / height).toFixed(2)}vh)`;
+}
 
 /**
  * `slides` is every photo the viewer can step through (one for a lone image,
@@ -29,6 +52,12 @@ const Lightbox = ({
   const step = (delta: number) =>
     setIndex((i) => ((i ?? start) + delta + slides.length) % slides.length);
 
+  // Warm the cache for the neighbours so stepping shows them without waiting.
+  useEffect(() => {
+    if (index === null || slides.length < 2) return;
+    for (const delta of [1, -1]) warm(slides[(index + delta + slides.length) % slides.length]);
+  }, [index, slides]);
+
   const thumb = slides[start];
   const current = index === null ? null : slides[index];
   const navClass = "fixed top-1/2 -translate-y-1/2 p-3 text-4xl leading-none text-white";
@@ -38,6 +67,9 @@ const Lightbox = ({
       <button
         type="button"
         onClick={open}
+        // Start fetching on hover, touch or focus: a head start before the click lands.
+        onPointerEnter={() => warm(thumb)}
+        onFocus={() => warm(thumb)}
         aria-label={thumb.alt ? `View larger: ${thumb.alt}` : "View larger image"}
         className="block w-full cursor-zoom-in"
       >
@@ -87,9 +119,23 @@ const Lightbox = ({
           <figure className="flex flex-col items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              // Remount per photo so the old image never lingers under the new placeholder.
+              key={current.src}
               src={current.src}
+              srcSet={current.srcSet}
+              sizes={current.sizes}
+              width={current.width}
+              height={current.height}
               alt={current.alt}
-              className={current.caption ? "max-h-[85vh] max-w-[95vw] object-contain" : "max-h-[90vh] max-w-[95vw] object-contain"}
+              style={{
+                // An unloaded <img> has no size, so set the display width up front or the blur never shows.
+                width: displayWidth(current),
+                backgroundImage: `url(${current.placeholder})`,
+                backgroundSize: "cover",
+              }}
+              // Drop the blur once loaded, or it shows through transparent PNGs.
+              onLoad={(e) => (e.currentTarget.style.backgroundImage = "none")}
+              className={`h-auto w-auto object-contain ${current.caption ? "max-h-[85vh]" : "max-h-[90vh]"} max-w-[95vw]`}
             />
             {current.caption && (
               <figcaption className="text-center text-sm text-white/80">{current.caption}</figcaption>
