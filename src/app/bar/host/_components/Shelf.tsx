@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import type { HostShelf, ShelfItem } from "@/sanity/lib/hostShelf";
+
+import IngredientForm from "./IngredientForm";
+
+/** `editing` while the add form is open. Otherwise it is an ingredient id. */
+const NEW = "new";
 
 type ShelfProps = {
   shelf: HostShelf;
@@ -45,6 +50,9 @@ export default function Shelf({ shelf, onUnauthorized }: ShelfProps) {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saved, setSaved] = useState("");
+  const lastEdited = useRef<string | null>(null);
   // Shown immediately on tap so the row does not sit dead while the request and
   // the server re-render land. Cleared once the server agrees.
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
@@ -70,6 +78,16 @@ export default function Shelf({ shelf, onUnauthorized }: ShelfProps) {
     });
   }, [shelf]);
 
+  // Closing a form removes the focused control, so put the keyboard back on the
+  // button that opened it.
+  useEffect(() => {
+    if (editing === null && lastEdited.current) {
+      document.getElementById(`shelf-edit-${lastEdited.current}`)?.focus();
+    }
+
+    lastEdited.current = editing;
+  }, [editing]);
+
   const outOfStock = shelf.sections
     .flatMap((section) => section.items)
     .filter((item) => !(optimistic[item._id] ?? item.inStock));
@@ -87,55 +105,101 @@ export default function Shelf({ shelf, onUnauthorized }: ShelfProps) {
     });
   }
 
-  async function toggle(item: ShelfItem, next: boolean) {
-    setBusyId(item._id);
-    setError(null);
-    setOptimistic((current) => ({ ...current, [item._id]: next }));
-
+  /** Resolves to an error message, or null once the shelf took the change. */
+  async function send(
+    method: "POST" | "PATCH",
+    body: object,
+    fallback: string
+  ): Promise<string | null> {
     try {
       const response = await fetch("/api/bar/host/ingredients", {
-        method: "PATCH",
+        method,
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ingredientId: item._id, inStock: next }),
+        body: JSON.stringify(body),
       });
 
       if (response.status === 401) {
-        // The write never happened, so the row has to go back before the
-        // re-render: until that lands the console would otherwise show a
-        // change the shelf never took.
-        revert(item._id);
         onUnauthorized();
-        return;
+        return "You're signed out. Sign in and try again.";
       }
 
       if (!response.ok) {
-        let message = "Couldn't update that bottle.";
-
         try {
           const data: unknown = await response.json();
 
           if (typeof data === "object" && data !== null && "error" in data) {
             const value = (data as { error: unknown }).error;
 
-            if (typeof value === "string") message = value;
+            if (typeof value === "string") return value;
           }
         } catch {
-          // Non-JSON body. Keep the default message.
+          // Non-JSON body. Fall through to the default message.
         }
 
-        revert(item._id);
-        setError(message);
-        return;
+        return fallback;
       }
 
       router.refresh();
+      return null;
     } catch {
-      revert(item._id);
-      setError("Lost the connection. Try again.");
-    } finally {
-      setBusyId(null);
+      return "Lost the connection. Try again.";
     }
+  }
+
+  async function toggle(item: ShelfItem, next: boolean) {
+    setBusyId(item._id);
+    setError(null);
+    setOptimistic((current) => ({ ...current, [item._id]: next }));
+
+    const problem = await send(
+      "PATCH",
+      { ingredientId: item._id, inStock: next },
+      "Couldn't update that bottle."
+    );
+
+    if (problem) {
+      revert(item._id);
+      setError(problem);
+    }
+
+    setBusyId(null);
+  }
+
+  function startEditing(id: string) {
+    setEditing(id);
+    setSaved("");
+    setError(null);
+  }
+
+  async function add(name: string, category: string) {
+    const problem = await send(
+      "POST",
+      { name, category },
+      "Couldn't add that. Try again."
+    );
+
+    if (!problem) {
+      setEditing(null);
+      setSaved(`Added ${name}.`);
+    }
+
+    return problem;
+  }
+
+  async function edit(item: ShelfItem, name: string, category: string) {
+    const problem = await send(
+      "PATCH",
+      { ingredientId: item._id, name, category },
+      "Couldn't save that. Try again."
+    );
+
+    if (!problem) {
+      setEditing(null);
+      setSaved(`Saved ${name}.`);
+    }
+
+    return problem;
   }
 
   return (
@@ -165,6 +229,30 @@ export default function Shelf({ shelf, onUnauthorized }: ShelfProps) {
 
       {open && (
         <div id="shelf-list" className="grid gap-6">
+          <div className="grid gap-2">
+            {editing === NEW ? (
+              <IngredientForm
+                title="Add an ingredient"
+                submitLabel="Add"
+                onSave={add}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <button
+                type="button"
+                id={`shelf-edit-${NEW}`}
+                className="btn w-full py-3 text-center"
+                onClick={() => startEditing(NEW)}
+              >
+                Add ingredient
+              </button>
+            )}
+
+            <p role="status" className="text-sm text-gray-500 empty:hidden">
+              {saved}
+            </p>
+          </div>
+
           {shelf.sections.map((section) => (
             <div key={section.value} className="grid gap-2">
               <h3 className="text-xs small-caps text-gray-500">
@@ -175,18 +263,41 @@ export default function Shelf({ shelf, onUnauthorized }: ShelfProps) {
                 {section.items.map((item) => {
                   const shown = optimistic[item._id] ?? item.inStock;
 
+                  if (editing === item._id) {
+                    return (
+                      <li key={item._id}>
+                        <IngredientForm
+                          title={`Edit ${item.name}`}
+                          submitLabel="Save"
+                          initialName={item.name}
+                          initialCategory={section.value}
+                          renameNote={
+                            item.namedOn.length > 0
+                              ? `Guests will see the new name on ${list(item.namedOn)}.`
+                              : undefined
+                          }
+                          onSave={(name, category) => edit(item, name, category)}
+                          onCancel={() => setEditing(null)}
+                        />
+                      </li>
+                    );
+                  }
+
                   return (
-                    <li key={item._id}>
+                    <li
+                      key={item._id}
+                      className="grid grid-cols-[1fr_auto] border border-slate-300 dark:border-slate-700"
+                    >
                       <button
                         type="button"
-                        className="w-full border border-slate-300 dark:border-slate-700 p-3 grid grid-cols-[1fr_auto] gap-3 items-center text-left disabled:opacity-50"
+                        className="min-w-0 p-3 grid grid-cols-[1fr_auto] gap-3 items-center text-left disabled:opacity-50"
                         disabled={busyId === item._id}
                         aria-pressed={shown}
                         onClick={() => toggle(item, !shown)}
                       >
-                        <span className="grid gap-0.5">
+                        <span className="grid gap-0.5 min-w-0">
                           <span
-                            className={`text-base font-bold ${
+                            className={`text-base font-bold break-words ${
                               shown ? "" : "line-through text-gray-500"
                             }`}
                           >
@@ -200,6 +311,16 @@ export default function Shelf({ shelf, onUnauthorized }: ShelfProps) {
                         <span className="text-xs small-caps font-bold whitespace-nowrap">
                           {shown ? "In stock" : "Out"}
                         </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        id={`shelf-edit-${item._id}`}
+                        className="px-4 border-l border-slate-300 dark:border-slate-700 text-sm underline"
+                        aria-label={`Edit ${item.name}`}
+                        onClick={() => startEditing(item._id)}
+                      >
+                        Edit
                       </button>
                     </li>
                   );

@@ -18,7 +18,7 @@ export const ingredientType = defineType({
       title: "Name",
       type: "string",
       description:
-        "The shelf name, brand where it matters (\"Amass gin\"). Renaming does not move the document id, so keep names stable once the scripts have created them.",
+        "The shelf name, brand where it matters (\"Amass gin\"). Renaming is safe: drinks and scripts follow the document, not the name.",
       validation: (Rule) => Rule.required(),
     },
     {

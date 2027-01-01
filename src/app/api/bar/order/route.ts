@@ -11,7 +11,13 @@ import {
   ORDER_COUNT_QUERY,
 } from "@/sanity/queries";
 
-import { fail, ok, readJsonObject, trimmedString } from "../_lib/http";
+import {
+  fail,
+  isDocumentExistsError,
+  ok,
+  readJsonObject,
+  trimmedString,
+} from "../_lib/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -144,16 +150,4 @@ export async function DELETE(request: Request) {
 
     return fail("Couldn't cancel that. Try again.", 502);
   }
-}
-
-function isDocumentExistsError(error: unknown) {
-  if (typeof error !== "object" || error === null) return false;
-
-  const statusCode = (error as { statusCode?: unknown }).statusCode;
-  const message = (error as { message?: unknown }).message;
-
-  return (
-    statusCode === 409 ||
-    (typeof message === "string" && message.includes("already exists"))
-  );
 }

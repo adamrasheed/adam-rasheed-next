@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildIndex, resolveIngredient } from "./ingredients.mjs";
+import { buildIndex, findSameIngredient, resolveIngredient } from "./ingredients.mjs";
 
 const shelf = [
   // Renamed in the Studio after it was created.
@@ -36,4 +36,17 @@ test("orange juice needs oranges, and is not an optional garnish", () => {
 
 test("an unknown bottle stays unmatched", () => {
   assert.equal(resolve("Cognac").matched, false);
+});
+
+test("a name already on the shelf is found through case, plurals, and a rename", () => {
+  for (const raw of ["orange", "ORANGES", " Oranges "]) {
+    assert.equal(findSameIngredient(raw, shelf)?.name, "Oranges", raw);
+  }
+  assert.equal(findSameIngredient("Woodford Reserve bourbon", shelf)?.name, "Bourbon");
+});
+
+test("a different bottle is not a duplicate, even when a recipe alias covers it", () => {
+  for (const raw of ["Orange bitters", "Orange juice", "Gin"]) {
+    assert.equal(findSameIngredient(raw, shelf), undefined, raw);
+  }
 });

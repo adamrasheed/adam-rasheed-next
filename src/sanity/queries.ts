@@ -307,6 +307,9 @@ export const ORDER_COUNT_QUERY = defineQuery(`count(*[_type == "order"])`);
 // and conflating them would call a bottle dead stock when it garnishes seven
 // drinks.
 //
+// `unlabeled` is the refs with no menu wording of their own. Those print the
+// ingredient's name to guests, so renaming one changes the menu.
+//
 // The filter mirrors COCKTAIL_IN_STOCK's non-stock half exactly, including the
 // count(ingredients) > 0 guard. Without it a cocktail with an empty ingredient
 // list has nothing missing, so the console would count it toward "on the menu"
@@ -322,7 +325,8 @@ export const HOST_SHELF_QUERY = defineQuery(`{
     _id,
     name,
     "requires": ingredients[optional != true].ingredient._ref,
-    "garnishes": ingredients[optional == true].ingredient._ref
+    "garnishes": ingredients[optional == true].ingredient._ref,
+    "unlabeled": ingredients[!defined(label)].ingredient._ref
   }
 }`);
 

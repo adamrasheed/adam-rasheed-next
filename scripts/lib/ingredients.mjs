@@ -5,7 +5,8 @@
 // "Simple syrup / sugar", "White/light rum"). Both have to land on one document
 // per bottle, or stock tracking splits and nothing is ever accurate. This module
 // is the one place that mapping lives, so the migration, the menu import, and
-// the stock flip all resolve a string the same way.
+// the stock flip all resolve a string the same way. The host console's API
+// imports it too, for its duplicate check.
 
 import { readFileSync } from "node:fs";
 
@@ -255,6 +256,21 @@ export function resolveIngredient(raw, index) {
     label: written === shelfName ? null : written,
     optional: isOptionalString(written),
   };
+}
+
+/**
+ * The shelf entry that already is this bottle, if there is one: the same name
+ * give or take case and plurals, or the name a since-renamed document was
+ * created under. Aliases are left out on purpose. They say how a recipe asks for
+ * a bottle, and should not stop a different one from being added.
+ */
+export function findSameIngredient(name, shelf) {
+  const key = normalizeName(name);
+  const id = ingredientId(name);
+
+  return shelf.find(
+    (entry) => entry._id === id || normalizeName(entry.name ?? "") === key,
+  );
 }
 
 /** The array item the cocktail schema expects. */
