@@ -842,7 +842,7 @@ export type CASE_STUDY_BY_SLUG_QUERYResult = {
   }> | null;
 } | null;
 // Variable: POSTS_PREVIEWS_QUERY
-// Query: *[_type == "post" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){  _id,  title,  slug,  excerpt,  mainImage,  categories[]->{    _id,    title,    slug  },  publishedAt,}
+// Query: *[_type == "post" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){  _id,  title,  slug,  excerpt,  mainImage,  categories[]->{    _id,    title,    "slug": slug.current  },  publishedAt,}
 export type POSTS_PREVIEWS_QUERYResult = Array<{
   _id: string;
   title: string | null;
@@ -864,7 +864,7 @@ export type POSTS_PREVIEWS_QUERYResult = Array<{
   categories: Array<{
     _id: string;
     title: string | null;
-    slug: Slug | null;
+    slug: string | null;
   }> | null;
   publishedAt: string | null;
 }>;
@@ -1137,7 +1137,7 @@ export type SITE_INFO_QUERYResult = {
   } | null;
 } | null;
 // Variable: HOME_QUERY
-// Query: {  "siteInfo": *[_type == "siteInfo"][0]{  _id,  title,  email,  resume,  description[]{    ...,  },  socialMedia},  "caseStudies": *[_type == "caseStudy"] | order(_createdAt desc){  _id,  title,  subtitle,  teaser,  slug,  mainImage {    ...,    metadata  }}[0...2],  "posts": *[_type == "post" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){  _id,  title,  slug,  excerpt,  mainImage,  categories[]->{    _id,    title,    slug  },  publishedAt,}[0...2],}
+// Query: {  "siteInfo": *[_type == "siteInfo"][0]{  _id,  title,  email,  resume,  description[]{    ...,  },  socialMedia},  "caseStudies": *[_type == "caseStudy"] | order(_createdAt desc){  _id,  title,  subtitle,  teaser,  slug,  mainImage {    ...,    metadata  }}[0...2],  "posts": *[_type == "post" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){  _id,  title,  slug,  excerpt,  mainImage,  categories[]->{    _id,    title,    "slug": slug.current  },  publishedAt,}[0...2],}
 export type HOME_QUERYResult = {
   siteInfo: {
     _id: string;
@@ -1213,7 +1213,7 @@ export type HOME_QUERYResult = {
     categories: Array<{
       _id: string;
       title: string | null;
-      slug: Slug | null;
+      slug: string | null;
     }> | null;
     publishedAt: string | null;
   }>;
@@ -1471,11 +1471,11 @@ declare module "@sanity/client" {
     "*[_type == \"caseStudy\"] | order(_createdAt desc){\n  _id,\n  title,\n  subtitle,\n  teaser,\n  mainImage,\n  description[]{\n  ...,\n  _type == \"image\" => {\n    \"imageUrl\": asset->url,\n    alt\n  }\n},\n}\n": CASE_STUDIES_QUERYResult;
     "*[_type == \"caseStudy\"] | order(_createdAt desc){\n  _id,\n  title,\n  subtitle,\n  teaser,\n  slug,\n  mainImage {\n    ...,\n    metadata\n  }\n}": CASE_STUDIES_PREVIEW_QUERYResult;
     "*[_type == \"caseStudy\" && slug.current == $slug][0]{\n  _id,\n  title,\n  subtitle,\n  teaser,\n  slug,\n  mainImage {\n    ...,\n    metadata\n  },\n  description[]{\n  ...,\n  _type == \"image\" => {\n    \"imageUrl\": asset->url,\n    alt\n  }\n},\n}": CASE_STUDY_BY_SLUG_QUERYResult;
-    "*[_type == \"post\" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){\n  _id,\n  title,\n  slug,\n  excerpt,\n  mainImage,\n  categories[]->{\n    _id,\n    title,\n    slug\n  },\n  publishedAt,\n}": POSTS_PREVIEWS_QUERYResult;
+    "*[_type == \"post\" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){\n  _id,\n  title,\n  slug,\n  excerpt,\n  mainImage,\n  categories[]->{\n    _id,\n    title,\n    \"slug\": slug.current\n  },\n  publishedAt,\n}": POSTS_PREVIEWS_QUERYResult;
     "\n  {\n    \"post\": *[_type == \"post\" && slug.current == $slug && ($preview || publishedAt <= now())][0]{\n      _id,\n      title,\n      slug,\n      excerpt,\n      seoTitle,\n      seoDescription,\n      mainImage,\n      categories[]->{\n        _id,\n        title,\n        \"slug\": slug.current\n      },\n      tags,\n      publishedAt,\n      updatedAt,\n      \"bodyText\": pt::text(body),\n      body[]{\n        ...,\n        _type == \"image\" => {\n          \"imageUrl\": asset->url,\n          alt\n        }\n      }\n    },\n\n    \"relatedPostsByCategory\": *[_type == \"post\" && defined(slug.current) && publishedAt <= now() && slug.current != $slug && references(*[_type == \"post\" && slug.current == $slug][0].categories[]._ref)] | order(publishedAt desc)[0...3]{\n      _id,\n      title,\n      slug,\n      excerpt,\n      publishedAt\n    },\n\n    \"fallbackPosts\": *[_type == \"post\" && defined(slug.current) && publishedAt <= now() && slug.current != $slug] | order(publishedAt desc)[0...3]{\n      _id,\n      title,\n      slug,\n      excerpt,\n      publishedAt\n    },\n\n    // A post's own author wins; otherwise Site Info, mapped to the same shape.\n    \"author\": coalesce(\n      *[_type == \"post\" && slug.current == $slug][0].author->{\n        \"name\": name,\n        \"title\": role,\n        email,\n        \"authorBio\": bio,\n        \"authorImage\": image\n      },\n      *[_type == \"siteInfo\"][0]{\n        \"name\": null,\n        title,\n        email,\n        authorBio,\n        authorImage\n      }\n    )\n  }\n": SINGLE_POST_QUERYResult;
     "\n  *[_type == \"page\" && slug.current == $slug][0]{\n    _id,\n    title,\n    slug,\n    body[]{\n      ...,\n      _type == \"image\" => {\n        \"imageUrl\": asset->url,\n        alt\n      }\n    }\n  }\n": PAGE_QUERYResult;
     "*[_type == \"siteInfo\"][0]{\n  _id,\n  title,\n  email,\n  resume,\n  description[]{\n    ...,\n  },\n  socialMedia\n}": SITE_INFO_QUERYResult;
-    "{\n  \"siteInfo\": *[_type == \"siteInfo\"][0]{\n  _id,\n  title,\n  email,\n  resume,\n  description[]{\n    ...,\n  },\n  socialMedia\n},\n  \"caseStudies\": *[_type == \"caseStudy\"] | order(_createdAt desc){\n  _id,\n  title,\n  subtitle,\n  teaser,\n  slug,\n  mainImage {\n    ...,\n    metadata\n  }\n}[0...2],\n  \"posts\": *[_type == \"post\" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){\n  _id,\n  title,\n  slug,\n  excerpt,\n  mainImage,\n  categories[]->{\n    _id,\n    title,\n    slug\n  },\n  publishedAt,\n}[0...2],\n}": HOME_QUERYResult;
+    "{\n  \"siteInfo\": *[_type == \"siteInfo\"][0]{\n  _id,\n  title,\n  email,\n  resume,\n  description[]{\n    ...,\n  },\n  socialMedia\n},\n  \"caseStudies\": *[_type == \"caseStudy\"] | order(_createdAt desc){\n  _id,\n  title,\n  subtitle,\n  teaser,\n  slug,\n  mainImage {\n    ...,\n    metadata\n  }\n}[0...2],\n  \"posts\": *[_type == \"post\" && defined(slug.current) && publishedAt <= now()] | order(publishedAt desc){\n  _id,\n  title,\n  slug,\n  excerpt,\n  mainImage,\n  categories[]->{\n    _id,\n    title,\n    \"slug\": slug.current\n  },\n  publishedAt,\n}[0...2],\n}": HOME_QUERYResult;
     "*[_type == \"about\"][0]{\n  _id,\n  _createdAt,\n  _updatedAt,\n  bio[]{\n    ...,\n    _type == \"image\" => {\n      \"imageUrl\": asset->url,\n      alt\n    }\n  },\n  contributions[]{\n    _key,\n    title,\n    contributions[]{\n      _key,\n      title,\n      date,\n      description,\n      link\n    }\n  },\n  mainImage {\n    ...,\n    metadata\n  },\n}": ABOUT_QUERYResult;
     "*[_type == \"category\"]{\n  _id,\n  title,\n  \"slug\": slug.current\n}\n": CATEGORIES_QUERYResult;
     "*[\n  _type == \"post\" && defined(slug.current) && publishedAt <= now() && \n  ($categorySlug == null || $categorySlug in categories[]->slug.current)\n] | order(publishedAt desc){\n  _id,\n  title,\n  slug,\n  excerpt,\n  mainImage,\n  categories[]->{\n    _id,\n    title,\n    \"slug\": slug.current\n  },\n  publishedAt,\n}": POSTS_PREVIEW_BY_SLUG_QUERYResult;
