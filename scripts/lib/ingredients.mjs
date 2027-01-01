@@ -88,6 +88,7 @@ const ALIAS_SOURCE = {
   "lemon peel": "Lemons",
   "lime juice": "Limes",
   "lime wedge": "Limes",
+  "orange juice": "Oranges",
   "orange twist": "Oranges",
   "orange slice": "Oranges",
   "orange peel": "Oranges",
@@ -198,23 +199,33 @@ export function parseInventory(path) {
 /**
  * Index of every known shelf name, keyed by normalized name and by alias, so a
  * written string can be looked up in one step.
+ *
+ * Entries read from Sanity carry their `_id`. It is fixed when the document is
+ * created, so it still finds an alias target after a rename in the Studio.
  */
 export function buildIndex(entries) {
   const byKey = new Map();
   const byName = new Map();
+  const byId = new Map();
 
   for (const entry of entries) {
     byKey.set(normalizeName(entry.name), entry);
     byName.set(entry.name, entry);
+    if (entry._id) byId.set(entry._id, entry);
   }
 
   for (const [key, target] of ALIASES) {
-    const entry = byName.get(target);
+    const entry = byName.get(target) ?? byId.get(ingredientId(target));
 
     // An alias pointing at a bottle that is not on the shelf is not an error:
     // "rye whiskey" is on the missing list, and the alias starts working the
     // day the bottle is added.
-    if (entry && !byKey.has(key)) byKey.set(key, entry);
+    if (!entry) continue;
+
+    // The target too: after a rename, its old name is just another alias.
+    for (const k of [key, normalizeName(target)]) {
+      if (!byKey.has(k)) byKey.set(k, entry);
+    }
   }
 
   return byKey;
@@ -238,7 +249,7 @@ export function resolveIngredient(raw, index) {
     matched: Boolean(entry),
     name: shelfName,
     category: entry ? entry.category : guessCategory(written),
-    id: ingredientId(shelfName),
+    id: entry?._id ?? ingredientId(shelfName),
     // The menu keeps the drink's own wording. Only when it matches the shelf
     // name exactly is the label redundant.
     label: written === shelfName ? null : written,
