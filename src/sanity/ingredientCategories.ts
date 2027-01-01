@@ -12,3 +12,13 @@ export const INGREDIENT_CATEGORIES = [
   { title: "Sweeteners", value: "sweetener" },
   { title: "Fresh & Garnish", value: "fresh" },
 ] as const;
+
+export type IngredientCategory = (typeof INGREDIENT_CATEGORIES)[number]["value"];
+
+export function isIngredientCategory(
+  value: unknown
+): value is IngredientCategory {
+  return INGREDIENT_CATEGORIES.some((category) => category.value === value);
+}
+
+export const MAX_INGREDIENT_NAME_LENGTH = 60;

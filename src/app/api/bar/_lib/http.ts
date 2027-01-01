@@ -33,3 +33,16 @@ export async function readJsonObject(
 export function trimmedString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
+
+/** Sanity's answer to `create` with an id that is already taken. */
+export function isDocumentExistsError(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+
+  const statusCode = (error as { statusCode?: unknown }).statusCode;
+  const message = (error as { message?: unknown }).message;
+
+  return (
+    statusCode === 409 ||
+    (typeof message === "string" && message.includes("already exists"))
+  );
+}

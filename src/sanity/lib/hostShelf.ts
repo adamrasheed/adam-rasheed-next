@@ -28,6 +28,8 @@ export type ShelfItem = {
    * read as dead stock.
    */
   garnishFor: string[];
+  /** Drinks that print this name on the menu, so a rename changes them too. */
+  namedOn: string[];
 };
 
 export type ShelfSection = {
@@ -65,6 +67,9 @@ function toShelf(result: HOST_SHELF_QUERYResult): HostShelf {
     garnishes: (cocktail.garnishes ?? []).filter(
       (ref): ref is string => typeof ref === "string"
     ),
+    unlabeled: (cocktail.unlabeled ?? []).filter(
+      (ref): ref is string => typeof ref === "string"
+    ),
     missing: missingFor(cocktail.requires),
   }));
 
@@ -80,6 +85,9 @@ function toShelf(result: HOST_SHELF_QUERYResult): HostShelf {
       requiredBy: requiredBy.map((c) => c.name),
       garnishFor: cocktails
         .filter((c) => c.garnishes.includes(ingredient._id))
+        .map((c) => c.name),
+      namedOn: cocktails
+        .filter((c) => c.unlabeled.includes(ingredient._id))
         .map((c) => c.name),
       // Already off the menu for another reason, so this toggle is not what
       // takes it away and should not be counted against this bottle.
