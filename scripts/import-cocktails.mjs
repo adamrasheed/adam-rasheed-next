@@ -53,7 +53,7 @@ const stop = (msg) => die(SCRIPT, msg);
 
 const CATEGORIES = ["gin", "whiskey", "mezcal", "rum", "aperitivo", "zero-proof"];
 
-const INGREDIENTS_QUERY = `*[_type == "ingredient"]{ _id, name, category, inStock }`;
+const INGREDIENTS_QUERY = `*[_type == "ingredient" && !(_id in path("drafts.**"))]{ _id, name, category, inStock }`;
 
 function validate(entry, i) {
   const at = `entry ${i + 1}${entry?.name ? ` ("${entry.name}")` : ""}`;
@@ -105,7 +105,7 @@ async function main() {
     stop("there are no ingredient documents yet. Run scripts/migrate-ingredients.mjs first.");
   }
 
-  const index = buildIndex(shelf.map(({ name, category }) => ({ name, category })));
+  const index = buildIndex(shelf);
   const onShelf = new Set(shelf.map((doc) => doc._id));
   const missing = [];
   const newIngredients = new Map();

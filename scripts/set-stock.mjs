@@ -34,7 +34,7 @@ import {
 const SCRIPT = "set-stock";
 const stop = (msg) => die(SCRIPT, msg);
 
-const INGREDIENTS_QUERY = `*[_type == "ingredient"] | order(name asc){
+const INGREDIENTS_QUERY = `*[_type == "ingredient" && !(_id in path("drafts.**"))] | order(name asc){
   _id, name, category, inStock
 }`;
 const COCKTAILS_QUERY = `*[_type == "cocktail"] | order(name asc){
@@ -70,7 +70,7 @@ async function main() {
 
   // Sanity is the shelf now, so the match index is built from the documents
   // rather than from bar-inventory.md.
-  const index = buildIndex(shelf.map(({ name, category }) => ({ name, category })));
+  const index = buildIndex(shelf);
   const byId = new Map(shelf.map((doc) => [doc._id, doc]));
 
   const before = new Map(shelf.map((doc) => [doc._id, doc.inStock !== false]));
